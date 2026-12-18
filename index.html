@@ -193,7 +193,7 @@ $("padOk").onclick=function(){
 };
 
 /* ---- Fertig: Unterschrift ins PDF setzen ---- */
-var ergebnis=null;
+var ergebnis=null, sigDatei=null;
 $("fertigBtn").onclick=async function(){
   var btn=this; btn.disabled=true; btn.textContent="Wird gespeichert …";
   try{
@@ -205,16 +205,19 @@ $("fertigBtn").onclick=async function(){
     }
     var out=await doc.save(); var n="Unterschrieben - "+st.name.replace(/^unterschrieben - /i,"");
     ergebnis=new File([out], n, {type:"application/pdf"});
+    var sg=st.sig[0]; var pb=atob(sg.data.split(",")[1]), pu=new Uint8Array(pb.length); for(var q=0;q<pb.length;q++) pu[q]=pb.charCodeAt(q);
+    sigDatei=new File([pu], "Unterschrift - "+st.name.replace(/\.pdf$/i,"").replace(/^unterschrieben - /i,"")+".png", {type:"image/png"});
     $("doc").classList.add("hide"); $("leiste").classList.add("hide"); $("fertig").classList.remove("hide"); window.scrollTo(0,0);
-    if(!(navigator.canShare && navigator.canShare({files:[ergebnis]}))) $("teilenInfo").textContent="Ihr Gerät kann das Senden aus dieser Seite nicht direkt. Tippen Sie auf „Speichern“ und schicken Sie die Datei dann per WhatsApp oder E-Mail an Ihren Arbeitgeber.";
+    if(!(navigator.canShare && navigator.canShare({files:[ergebnis,sigDatei]}))) $("teilenInfo").textContent="Ihr Gerät kann das Senden aus dieser Seite nicht direkt. Tippen Sie auf „Speichern“ und schicken Sie die Datei dann per WhatsApp oder E-Mail an Ihren Arbeitgeber.";
   }catch(e){ btn.disabled=false; btn.textContent="✓ Fertig"; zeigFehler("Speichern nicht möglich. Bitte noch einmal versuchen."); $("fehler").classList.remove("hide"); }
 };
 $("teilen").onclick=async function(){
   if(!ergebnis) return;
-  try{ if(navigator.canShare && navigator.canShare({files:[ergebnis]})){ await navigator.share({files:[ergebnis], title:"Unterschriebenes Schreiben"}); return; } }catch(e){ if(e&&e.name==="AbortError") return; }
+  try{ if(navigator.canShare && navigator.canShare({files:[ergebnis,sigDatei]})){ await navigator.share({files:[ergebnis,sigDatei], title:"Unterschriebenes Schreiben"}); return; } }catch(e){ if(e&&e.name==="AbortError") return; }
   speichern();
 };
-function speichern(){ if(!ergebnis) return; var u=URL.createObjectURL(ergebnis), a=document.createElement("a"); a.href=u; a.download=ergebnis.name; document.body.appendChild(a); a.click(); setTimeout(function(){ URL.revokeObjectURL(u); a.remove(); }, 4000); }
+function dl(f){ var u=URL.createObjectURL(f), a=document.createElement("a"); a.href=u; a.download=f.name; document.body.appendChild(a); a.click(); setTimeout(function(){ URL.revokeObjectURL(u); a.remove(); }, 4000); }
+function speichern(){ if(!ergebnis) return; dl(ergebnis); if(sigDatei) setTimeout(function(){ dl(sigDatei); }, 600); }
 $("speichern").onclick=speichern;
 
 /* Schreiben steckt im Link (nach dem #, wird nie an einen Server gesendet) */
