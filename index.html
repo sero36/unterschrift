@@ -68,7 +68,7 @@ canvas.pad{width:100%;height:200px;border:2px dashed #9fb3d1;border-radius:10px;
   </section>
 
   <section class="card hide" id="fertig">
-    <div class="msg ok">✓ Unterschrieben. Bitte jetzt an Ihren Arbeitgeber zurücksenden.</div>
+    <div class="msg ok" id="fertigText">✓ Unterschrieben. Bitte jetzt an Ihren Arbeitgeber zurücksenden.</div>
     <div class="row" style="margin-top:10px"><button class="pri" id="teilen">📤 Zurücksenden</button></div>
     <div class="row" style="margin-top:8px"><button id="speichern">⬇️ Speichern</button></div>
     <p class="mut" id="teilenInfo"></p>
@@ -208,6 +208,9 @@ $("fertigBtn").onclick=async function(){
     var sg=st.sig[0]; var pb=atob(sg.data.split(",")[1]), pu=new Uint8Array(pb.length); for(var q=0;q<pb.length;q++) pu[q]=pb.charCodeAt(q);
     sigDatei=new File([pu], "Unterschrift - "+st.name.replace(/\.pdf$/i,"").replace(/^unterschrieben - /i,"")+".png", {type:"image/png"});
     $("doc").classList.add("hide"); $("leiste").classList.add("hide"); $("fertig").classList.remove("hide"); window.scrollTo(0,0);
+    if(st.auftrag){ try{ var rr=await fetch(SERVER+"/auftrag/"+st.auftrag+"/unterschrift",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({unterschrift:st.sig[0].data})});
+        if(rr.ok||rr.status===409){ $("fertigText").textContent="✓ Unterschrieben und an Ihren Arbeitgeber gesendet. Sie müssen nichts weiter tun."; $("teilen").classList.add("hide"); $("speichern").textContent="⬇️ Kopie speichern"; return; } }catch(e){}
+      $("fertigText").textContent="Die Unterschrift konnte nicht automatisch gesendet werden. Bitte jetzt mit „Zurücksenden“ an Ihren Arbeitgeber schicken."; }
     if(!(navigator.canShare && navigator.canShare({files:[ergebnis,sigDatei]}))) $("teilenInfo").textContent="Ihr Gerät kann das Senden aus dieser Seite nicht direkt. Tippen Sie auf „Speichern“ und schicken Sie die Datei dann per WhatsApp oder E-Mail an Ihren Arbeitgeber.";
   }catch(e){ btn.disabled=false; btn.textContent="✓ Fertig"; zeigFehler("Speichern nicht möglich. Bitte noch einmal versuchen."); $("fehler").classList.remove("hide"); }
 };
@@ -221,7 +224,16 @@ function speichern(){ if(!ergebnis) return; dl(ergebnis); if(sigDatei) setTimeou
 $("speichern").onclick=speichern;
 
 /* Schreiben steckt im Link (nach dem #, wird nie an einen Server gesendet) */
+var SERVER="https://unterschriften.mr-benz33.workers.dev";
+async function ausAuftrag(id){
+  try{ $("stat").textContent="lädt …"; var r=await fetch(SERVER+"/auftrag/"+id); if(r.status===404){ zeigFehler("Dieser Link ist abgelaufen oder ungültig. Bitte fragen Sie nach einem neuen Link."); $("stat").textContent=""; return true; }
+    var j=await r.json(); if(j.status!=="offen"){ zeigFehler("Dieses Schreiben wurde schon unterschrieben."); $("stat").textContent=""; return true; }
+    var bin=atob(j.pdf), u=new Uint8Array(bin.length); for(var i=0;i<bin.length;i++) u[i]=bin.charCodeAt(i);
+    st.auftrag=id; await laden(j.name||"Schreiben.pdf", u); return true;
+  }catch(e){ zeigFehler("Das Schreiben konnte nicht geladen werden. Bitte Internetverbindung prüfen und die Seite neu laden."); $("stat").textContent=""; return true; }
+}
 async function ausLink(){
+  var qa=/[?&]a=([0-9a-f]{32})/.exec(location.search||""); if(qa){ await ausAuftrag(qa[1]); return; }
   var h=location.hash||""; var m=/[#&]d=([^&]+)/.exec(h); if(!m) return; var n=/[&#]n=([^&]+)/.exec(h);
   try{
     var t=m[1], z=t.charAt(0), b64=t.slice(1).replace(/-/g,"+").replace(/_/g,"/"); while(b64.length%4) b64+="=";
