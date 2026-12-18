@@ -217,6 +217,18 @@ $("teilen").onclick=async function(){
 function speichern(){ if(!ergebnis) return; var u=URL.createObjectURL(ergebnis), a=document.createElement("a"); a.href=u; a.download=ergebnis.name; document.body.appendChild(a); a.click(); setTimeout(function(){ URL.revokeObjectURL(u); a.remove(); }, 4000); }
 $("speichern").onclick=speichern;
 
+/* Schreiben steckt im Link (nach dem #, wird nie an einen Server gesendet) */
+async function ausLink(){
+  var h=location.hash||""; var m=/[#&]d=([^&]+)/.exec(h); if(!m) return; var n=/[&#]n=([^&]+)/.exec(h);
+  try{
+    var t=m[1], z=t.charAt(0), b64=t.slice(1).replace(/-/g,"+").replace(/_/g,"/"); while(b64.length%4) b64+="=";
+    var bin=atob(b64), u=new Uint8Array(bin.length); for(var i=0;i<bin.length;i++) u[i]=bin.charCodeAt(i);
+    if(z==="z"){ var ds=new Blob([u]).stream().pipeThrough(new DecompressionStream("deflate-raw")); u=new Uint8Array(await new Response(ds).arrayBuffer()); }
+    $("stat").textContent="lädt …";
+    await laden(n?decodeURIComponent(n[1]):"Schreiben.pdf", u);
+  }catch(e){ $("stat").textContent=""; zeigFehler("Der Link ist unvollständig oder zu alt. Bitte wählen Sie das PDF unten selbst aus oder fragen Sie nach einem neuen Link."); }
+}
+ausLink();
 window.__test={st:st, laden:laden};
 })();
 </script>
