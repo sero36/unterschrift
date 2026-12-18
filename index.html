@@ -1,0 +1,224 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<title>Dokument unterschreiben</title>
+<style>
+:root{--bg:#eef2f6;--card:#fff;--tx:#1b2430;--mut:#5b6877;--pri:#1d5fd1;--ok:#16a34a;--err:#b3261e}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+body{padding:0 0 90px}
+header{background:#fff;border-bottom:1px solid #d8dee6;padding:12px 16px;position:sticky;top:0;z-index:5;display:flex;align-items:center;justify-content:space-between;gap:8px}
+header b{font-size:16px}
+main{max-width:600px;margin:0 auto;padding:16px;display:flex;flex-direction:column;gap:14px}
+.card{background:var(--card);border-radius:12px;padding:16px;box-shadow:0 1px 3px rgba(0,0,0,.08)}
+h1{font-size:20px;margin:0 0 6px}
+p{margin:6px 0}
+.mut{color:var(--mut);font-size:14px}
+ol{padding-left:20px;margin:8px 0}
+li{margin:4px 0}
+button,.btn{font:600 16px system-ui;border:0;border-radius:10px;padding:13px 16px;background:#e5eaf1;color:var(--tx);cursor:pointer;width:100%;text-align:center;display:block;text-decoration:none}
+button.pri,.btn.pri{background:var(--pri);color:#fff}
+button.ok{background:var(--ok);color:#fff}
+button:disabled{opacity:.45;cursor:default}
+.row{display:flex;gap:8px}
+.row>*{flex:1}
+input[type=file]{display:none}
+.page{position:relative;width:100%;background:#fff;box-shadow:0 2px 10px rgba(0,0,0,.25);margin:0 0 12px;touch-action:manipulation}
+.page img{display:block;width:100%;height:auto}
+.feld{position:absolute;border:2px dashed var(--pri);background:rgba(29,95,209,.12);border-radius:6px;display:flex;align-items:center;justify-content:center;color:var(--pri);font:700 12px system-ui;cursor:pointer;padding:0;animation:puls 1.4s ease-in-out infinite;width:auto}
+.feld.ok{animation:none;border:2px solid var(--ok);background:rgba(22,163,74,.1)}
+.feld img{max-width:100%;max-height:100%;width:auto;height:auto;position:static}
+@keyframes puls{50%{background:rgba(29,95,209,.3)}}
+.bar{position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:1px solid #d8dee6;padding:10px 16px calc(10px + env(safe-area-inset-bottom,0px));z-index:6}
+.bar .in{max-width:600px;margin:0 auto;display:flex;flex-direction:column;gap:8px}
+label.chk{display:flex;gap:10px;align-items:flex-start;font-size:15px}
+label.chk input{width:22px;height:22px;margin-top:1px;flex:none}
+.modal{position:fixed;inset:0;background:rgba(10,16,24,.6);z-index:20;display:flex;align-items:flex-end;justify-content:center}
+.modal .box{background:#fff;border-radius:16px 16px 0 0;padding:16px;width:100%;max-width:600px;padding-bottom:calc(16px + env(safe-area-inset-bottom,0px))}
+canvas.pad{width:100%;height:200px;border:2px dashed #9fb3d1;border-radius:10px;background:#fbfcfe;touch-action:none;display:block}
+.msg{padding:10px 12px;border-radius:10px;font-size:14px}
+.msg.err{background:#fde8e6;color:var(--err)}
+.msg.ok{background:#e4f6ea;color:#0f6b31}
+.hide{display:none!important}
+</style>
+</head>
+<body>
+<header><b>✍️ Dokument unterschreiben</b><span class="mut" id="stat"></span></header>
+<main>
+  <section class="card" id="start">
+    <h1>Schreiben unterschreiben</h1>
+    <p class="mut">So geht's – alles bleibt auf Ihrem Handy. Es wird nichts hochgeladen.</p>
+    <ol>
+      <li>Das Schreiben (PDF) haben Sie per WhatsApp oder E-Mail bekommen. Tippen Sie unten auf <b>„Schreiben öffnen“</b> und wählen Sie das PDF aus.</li>
+      <li>Lesen Sie es durch. Das blaue Feld zeigt, wo Sie unterschreiben.</li>
+      <li>Unterschreiben Sie mit dem Finger, dann auf <b>„Fertig“</b>.</li>
+      <li>Schicken Sie das unterschriebene Schreiben mit <b>„Zurücksenden“</b> an Ihren Arbeitgeber.</li>
+    </ol>
+    <label class="btn pri" for="datei">📄 Schreiben öffnen</label>
+    <input id="datei" type="file" accept="application/pdf,.pdf">
+    <div id="fehler" class="msg err hide" style="margin-top:10px"></div>
+  </section>
+
+  <section id="doc" class="hide">
+    <div class="msg" id="hinweis" style="background:#fff;color:var(--mut)"></div>
+    <div id="seiten"></div>
+  </section>
+
+  <section class="card hide" id="fertig">
+    <div class="msg ok">✓ Unterschrieben. Bitte jetzt an Ihren Arbeitgeber zurücksenden.</div>
+    <div class="row" style="margin-top:10px"><button class="pri" id="teilen">📤 Zurücksenden</button></div>
+    <div class="row" style="margin-top:8px"><button id="speichern">⬇️ Speichern</button></div>
+    <p class="mut" id="teilenInfo"></p>
+  </section>
+</main>
+
+<div class="bar hide" id="leiste"><div class="in">
+  <label class="chk"><input type="checkbox" id="gelesen"> <span>Ich habe das Schreiben gelesen.</span></label>
+  <button class="ok" id="fertigBtn" disabled>✓ Fertig</button>
+</div></div>
+
+<div class="modal hide" id="padModal"><div class="box">
+  <b>Hier mit dem Finger unterschreiben</b>
+  <canvas class="pad" id="pad" aria-label="Unterschriftsfeld"></canvas>
+  <div class="row" style="margin-top:10px"><button id="padLoeschen">Löschen</button><button id="padAbbruch">Abbrechen</button></div>
+  <button class="pri" id="padOk" style="margin-top:8px" disabled>Übernehmen</button>
+</div></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script src="https://unpkg.com/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script>
+<script>
+(function(){
+"use strict";
+var $=function(i){return document.getElementById(i);};
+var MM=72/25.4;
+var st={name:"",bytes:null,seiten:[],stellen:[],sig:{}};   // stellen: {seite,x,y,b,h} in mm von links oben
+var padFuer=null;
+
+if(window.pdfjsLib) pdfjsLib.GlobalWorkerOptions.workerSrc="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+
+function zeigFehler(t){ var f=$("fehler"); f.textContent=t; f.classList.remove("hide"); }
+
+$("datei").addEventListener("change", function(e){
+  var f=e.target.files && e.target.files[0]; if(!f) return;
+  $("fehler").classList.add("hide"); $("stat").textContent="lädt …";
+  var fr=new FileReader();
+  fr.onload=function(){ laden(f.name, new Uint8Array(fr.result)).catch(function(err){ zeigFehler("Das Schreiben konnte nicht gelesen werden. Bitte ein PDF auswählen."); $("stat").textContent=""; }); };
+  fr.onerror=function(){ zeigFehler("Datei konnte nicht gelesen werden."); };
+  fr.readAsArrayBuffer(f);
+});
+
+// Unterschriftszeile suchen: Text „Unterschrift“ (nicht Arbeitgeber/Geschäftsführung) → Feld direkt darüber
+function stellenSuchen(items, vp, seite){
+  var out=[];
+  items.forEach(function(it){
+    var t=(it.str||"").trim(); if(!/unterschrift/i.test(t)) return;
+    if(/arbeitgeber|geschäftsführ|vermieter|stempel/i.test(t)) return;
+    var tr=pdfjsLib.Util.transform(vp.transform, it.transform); // Position in Pixeln der Seite (Ursprung oben links)
+    var xpx=tr[4], ypx=tr[5]; var sc=vp.scale;               // ypx = Grundlinie des Textes
+    var xmm=xpx/sc/MM, ymm=ypx/sc/MM;
+    var bh=14, bb=68;
+    out.push({seite:seite, x:Math.max(4,xmm-1), y:Math.max(4,ymm-bh-3), b:bb, h:bh});
+  });
+  return out;
+}
+
+async function laden(name, bytes){
+  st.name=name; st.bytes=bytes; st.seiten=[]; st.stellen=[]; st.sig={};
+  var pdf=await pdfjsLib.getDocument({data:bytes.slice(), isEvalSupported:false}).promise;
+  var host=$("seiten"); host.innerHTML="";
+  var breite=Math.min(window.innerWidth-32, 600);
+  for(var i=1;i<=pdf.numPages;i++){
+    var pg=await pdf.getPage(i); var v0=pg.getViewport({scale:1});
+    var sc=Math.min(2.2, 1100/v0.width); var vp=pg.getViewport({scale:sc});
+    var c=document.createElement("canvas"); c.width=Math.ceil(vp.width); c.height=Math.ceil(vp.height);
+    var x=c.getContext("2d"); x.fillStyle="#fff"; x.fillRect(0,0,c.width,c.height);
+    await pg.render({canvasContext:x, viewport:vp}).promise;
+    var tc=await pg.getTextContent();
+    var gefunden=stellenSuchen(tc.items, vp, i);
+    var wmm=v0.width/MM, hmm=v0.height/MM;
+    var div=document.createElement("div"); div.className="page"; div.style.aspectRatio=(wmm+" / "+hmm); div.dataset.seite=i; div.dataset.w=wmm; div.dataset.h=hmm;
+    var img=document.createElement("img"); img.src=c.toDataURL("image/jpeg",0.85); img.alt="Seite "+i; div.appendChild(img);
+    host.appendChild(div);
+    gefunden.forEach(function(s){ s.w=wmm; s.hh=hmm; st.stellen.push(s); });
+    st.seiten.push({w:wmm,h:hmm,div:div});
+    div.addEventListener("click", function(ev){ // freie Platzierung, falls nichts erkannt wurde
+      if(st.gefundenAuto) return; if(ev.target.tagName==="BUTTON"||ev.target.closest&&ev.target.closest("button")) return;
+      var r=this.getBoundingClientRect(); var mx=(ev.clientX-r.left)/r.width*(+this.dataset.w), my=(ev.clientY-r.top)/r.height*(+this.dataset.h);
+      var s={seite:+this.dataset.seite, x:Math.max(2,mx-34), y:Math.max(2,my-7), b:68, h:14, w:+this.dataset.w, hh:+this.dataset.h, frei:true};
+      st.stellen=st.stellen.filter(function(q){return !q.frei||q.seite!==s.seite;}); st.sig={}; st.stellen.push(s); felderZeichnen();
+    });
+  }
+  st.gefundenAuto=st.stellen.length>0;
+  $("start").classList.add("hide"); $("doc").classList.remove("hide"); $("leiste").classList.remove("hide"); $("stat").textContent=name.length>22?name.slice(0,20)+"…":name;
+  $("hinweis").textContent = st.gefundenAuto ? "Bitte lesen und dann im blauen Feld unterschreiben." : "Die Unterschriftszeile wurde nicht automatisch gefunden. Tippen Sie auf die Stelle im Schreiben, an der Sie unterschreiben möchten.";
+  felderZeichnen(); pruefen();
+}
+
+function felderZeichnen(){
+  st.seiten.forEach(function(p){ [].slice.call(p.div.querySelectorAll(".feld")).forEach(function(n){n.remove();}); });
+  st.stellen.forEach(function(s,k){
+    var p=st.seiten[s.seite-1]; if(!p) return;
+    var b=document.createElement("button"); b.type="button"; b.className="feld"+(st.sig[k]?" ok":"");
+    b.style.left=(s.x/p.w*100)+"%"; b.style.top=(s.y/p.h*100)+"%"; b.style.width=(s.b/p.w*100)+"%"; b.style.height=(s.h/p.h*100)+"%";
+    b.style.background=st.sig[k]?"rgba(22,163,74,.08)":""; b.setAttribute("aria-label","Hier unterschreiben");
+    if(st.sig[k]){ var im=document.createElement("img"); im.src=st.sig[k].data; im.alt="Unterschrift"; b.appendChild(im); } else b.textContent="✍️ Hier unterschreiben";
+    b.addEventListener("click", function(ev){ ev.stopPropagation(); oeffnePad(k); });
+    p.div.appendChild(b);
+  });
+}
+
+function pruefen(){ var alle=st.stellen.length>0 && st.stellen.every(function(_,k){return st.sig[k];}); $("fertigBtn").disabled=!(alle && $("gelesen").checked); }
+$("gelesen").addEventListener("change", pruefen);
+
+/* ---- Unterschriftsfeld ---- */
+var cv=$("pad"), ctx=null, zeichnet=false, hat=false;
+function padVorbereiten(){ var r=cv.getBoundingClientRect(), dpr=window.devicePixelRatio||1; cv.width=Math.round(r.width*dpr); cv.height=Math.round(r.height*dpr); ctx=cv.getContext("2d"); ctx.scale(dpr,dpr); ctx.lineCap="round"; ctx.lineJoin="round"; ctx.strokeStyle="#16246b"; ctx.lineWidth=2.6; hat=false; $("padOk").disabled=true; }
+function pos(e){ var r=cv.getBoundingClientRect(); return [e.clientX-r.left, e.clientY-r.top]; }
+cv.addEventListener("pointerdown", function(e){ e.preventDefault(); cv.setPointerCapture(e.pointerId); zeichnet=true; var p=pos(e); ctx.beginPath(); ctx.moveTo(p[0],p[1]); ctx.lineTo(p[0]+.1,p[1]+.1); ctx.stroke(); });
+cv.addEventListener("pointermove", function(e){ if(!zeichnet) return; e.preventDefault(); var p=pos(e); ctx.lineTo(p[0],p[1]); ctx.stroke(); if(!hat){ hat=true; $("padOk").disabled=false; } });
+["pointerup","pointercancel"].forEach(function(n){ cv.addEventListener(n, function(){ zeichnet=false; }); });
+function oeffnePad(k){ padFuer=k; $("padModal").classList.remove("hide"); padVorbereiten(); }
+$("padLoeschen").onclick=function(){ padVorbereiten(); };
+$("padAbbruch").onclick=function(){ $("padModal").classList.add("hide"); };
+$("padOk").onclick=function(){
+  var w=cv.width,h=cv.height,d=ctx.getImageData(0,0,w,h).data,x0=w,y0=h,x1=0,y1=0;
+  for(var y=0;y<h;y++) for(var x=0;x<w;x++) if(d[(y*w+x)*4+3]>20){ if(x<x0)x0=x; if(x>x1)x1=x; if(y<y0)y0=y; if(y>y1)y1=y; }
+  if(x1<=x0||y1<=y0) return; var p=8; x0=Math.max(0,x0-p); y0=Math.max(0,y0-p); x1=Math.min(w,x1+p); y1=Math.min(h,y1+p);
+  var sw=x1-x0, sh=y1-y0, sc=Math.min(1,700/sw), o=document.createElement("canvas"); o.width=Math.round(sw*sc); o.height=Math.round(sh*sc);
+  o.getContext("2d").drawImage(cv,x0,y0,sw,sh,0,0,o.width,o.height);
+  st.sig[padFuer]={data:o.toDataURL("image/png"), ratio:sw/sh}; $("padModal").classList.add("hide"); felderZeichnen(); pruefen();
+};
+
+/* ---- Fertig: Unterschrift ins PDF setzen ---- */
+var ergebnis=null;
+$("fertigBtn").onclick=async function(){
+  var btn=this; btn.disabled=true; btn.textContent="Wird gespeichert …";
+  try{
+    var doc=await PDFLib.PDFDocument.load(st.bytes, {ignoreEncryption:true});
+    for(var k=0;k<st.stellen.length;k++){
+      var s=st.stellen[k], g=st.sig[k]; if(!g) continue; var page=doc.getPage(s.seite-1), H=page.getSize().height, img=await doc.embedPng(g.data);
+      var bw=s.b*MM, bh=s.h*MM, w=Math.min(bw,bh*g.ratio), h=w/g.ratio;
+      page.drawImage(img,{x:s.x*MM+(bw-w)/2, y:H-(s.y+s.h)*MM+(bh-h)/2, width:w, height:h});
+    }
+    var out=await doc.save(); var n="Unterschrieben - "+st.name.replace(/^unterschrieben - /i,"");
+    ergebnis=new File([out], n, {type:"application/pdf"});
+    $("doc").classList.add("hide"); $("leiste").classList.add("hide"); $("fertig").classList.remove("hide"); window.scrollTo(0,0);
+    if(!(navigator.canShare && navigator.canShare({files:[ergebnis]}))) $("teilenInfo").textContent="Ihr Gerät kann das Senden aus dieser Seite nicht direkt. Tippen Sie auf „Speichern“ und schicken Sie die Datei dann per WhatsApp oder E-Mail an Ihren Arbeitgeber.";
+  }catch(e){ btn.disabled=false; btn.textContent="✓ Fertig"; zeigFehler("Speichern nicht möglich. Bitte noch einmal versuchen."); $("fehler").classList.remove("hide"); }
+};
+$("teilen").onclick=async function(){
+  if(!ergebnis) return;
+  try{ if(navigator.canShare && navigator.canShare({files:[ergebnis]})){ await navigator.share({files:[ergebnis], title:"Unterschriebenes Schreiben"}); return; } }catch(e){ if(e&&e.name==="AbortError") return; }
+  speichern();
+};
+function speichern(){ if(!ergebnis) return; var u=URL.createObjectURL(ergebnis), a=document.createElement("a"); a.href=u; a.download=ergebnis.name; document.body.appendChild(a); a.click(); setTimeout(function(){ URL.revokeObjectURL(u); a.remove(); }, 4000); }
+$("speichern").onclick=speichern;
+
+window.__test={st:st, laden:laden};
+})();
+</script>
+</body>
+</html>
